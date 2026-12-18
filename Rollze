@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Rolls (ரோல்ஸ்) — Super-App</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;background:#F1F5F9}
+.bg-r{background:#FC8019}.text-r{color:#FC8019}
+.no-sb::-webkit-scrollbar{display:none}.no-sb{-ms-overflow-style:none;scrollbar-width:none}
+#liveMap{height:240px;width:100%;border-radius:12px;z-index:1}
+</style>
+</head>
+<body class="text-slate-800 antialiased">
+
+<div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden bg-[#1B1E24] text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold"></div>
+
+<!-- 1. AUTH GATEWAY -->
+<div id="authScreen" class="fixed inset-0 z-50 bg-slate-900 flex items-center justify-center p-4">
+ <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden">
+  <div class="bg-r p-6 text-white text-center">
+   <div class="w-12 h-12 bg-white text-r rounded-xl mx-auto flex items-center justify-center text-2xl font-black mb-2">R</div>
+   <h1 class="text-2xl font-extrabold">Rolls (ரோல்ஸ்)</h1>
+   <p class="text-[11px] opacity-90">Food•Bolt•Instamart•Dineout•Genie•Train•Poultry</p>
+  </div>
+  <div class="p-5 space-y-3">
+   <div id="stepEmail" class="space-y-3">
+    <input id="loginEmail" type="email" placeholder="example@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:border-[#FC8019]"/>
+    <button onclick="sendOtp()" class="w-full bg-r text-white font-bold py-2.5 rounded-xl text-sm">Continue</button>
+    <p class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg">Admin: <code class="text-r font-bold cursor-pointer" onclick="loginEmail.value='admin@rolls.com'">admin@rolls.com</code> (No OTP)</p>
+   </div>
+   <div id="stepOtp" class="hidden space-y-3">
+    <p class="text-xs text-center text-slate-600">OTP sent to <b id="otpTarget"></b> (Demo: 123456)</p>
+    <input id="otpVal" maxlength="6" placeholder="123456" class="w-full text-center tracking-widest text-lg font-bold py-2 rounded-xl border outline-none"/>
+    <button onclick="verifyOtp()" class="w-full bg-green-600 text-white font-bold py-2.5 rounded-xl text-sm">Verify & Enter</button>
+    <button onclick="stepOtp.classList.add('hidden');stepEmail.classList.remove('hidden')" class="w-full text-xs text-slate-500">← Change Gmail</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- 2. ADMIN PANEL (4 OPTIONS) -->
+<div id="adminPanel" class="hidden min-h-screen bg-slate-100">
+ <header class="bg-[#1B1E24] text-white p-3.5 flex justify-between items-center sticky top-0 z-30">
+  <div class="font-extrabold">Rolls Admin <span class="text-xs text-orange-300 font-normal">admin@rolls.com</span></div>
+  <div class="flex gap-2">
+   <button onclick="adminPanel.classList.add('hidden');userApp.classList.remove('hidden');backAdm.classList.remove('hidden')" class="bg-slate-700 text-xs px-3 py-1.5 rounded-lg">Preview</button>
+   <button onclick="logout()" class="bg-red-500/30 text-red-200 text-xs px-3 py-1.5 rounded-lg">Logout</button>
+  </div>
+ </header>
+ <div class="max-w-5xl mx-auto p-4 space-y-4">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+   <button onclick="aTab('items')" class="p-3 bg-white rounded-xl border-2 border-[#FC8019] text-left text-xs font-bold"><i class="fa-solid fa-utensils text-r mr-1"></i>1. Menu & Stock</button>
+   <button onclick="aTab('qr')" class="p-3 bg-white rounded-xl border text-left text-xs font-bold"><i class="fa-solid fa-qrcode text-blue-600 mr-1"></i>2. Shop QR</button>
+   <button onclick="aTab('orders')" class="p-3 bg-white rounded-xl border text-left text-xs font-bold"><i class="fa-solid fa-receipt text-green-600 mr-1"></i>3. Orders & UTR</button>
+   <button onclick="aTab('users')" class="p-3 bg-white rounded-xl border text-left text-xs font-bold"><i class="fa-solid fa-users text-purple-600 mr-1"></i>4. Users & Sales</button>
+  </div>
+  <div id="at-items" class="bg-white p-4 rounded-2xl shadow-sm space-y-3">
+   <form onsubmit="addItem(event)" class="grid sm:grid-cols-3 gap-2 text-xs">
+    <input id="niName" required placeholder="Item Name" class="border p-2 rounded-lg"/>
+    <input id="niRest" required placeholder="Store Name" class="border p-2 rounded-lg"/>
+    <select id="niCat" class="border p-2 rounded-lg"><option>Food</option><option>Bolt</option><option>Instamart</option><option>Dineout</option><option>Minutes</option><option>Food in Train</option><option>Government Poultry</option></select>
+    <input id="niPrice" required type="number" placeholder="Price ₹" class="border p-2 rounded-lg"/>
+    <select id="niType" class="border p-2 rounded-lg"><option value="veg">Veg</option><option value="nonveg">Non-Veg</option></select>
+    <button class="bg-r text-white font-bold p-2 rounded-lg">+ Add Item</button>
+   </form>
+   <div id="admItems" class="grid sm:grid-cols-3 gap-2 text-xs"></div>
+  </div>
+  <div id="at-qr" class="hidden bg-white p-4 rounded-2xl shadow-sm space-y-3">
+   <form onsubmit="addQr(event)" class="grid sm:grid-cols-3 gap-2 text-xs">
+    <input id="qrName" required placeholder="Shop Name" class="border p-2 rounded-lg"/>
+    <input id="qrUpi" required placeholder="UPI ID (rolls@okaxis)" class="border p-2 rounded-lg"/>
+    <button class="bg-blue-600 text-white font-bold p-2 rounded-lg">+ Save QR</button>
+   </form>
+   <div id="admQrs" class="grid sm:grid-cols-3 gap-2 text-xs"></div>
+  </div>
+  <div id="at-orders" class="hidden bg-white p-4 rounded-2xl shadow-sm space-y-2 text-xs"><div id="admOrders"></div></div>
+  <div id="at-users" class="hidden bg-white p-4 rounded-2xl shadow-sm space-y-3 text-xs">
+   <div class="grid grid-cols-3 gap-2 text-center font-bold">
+    <div class="bg-green-50 p-3 rounded-xl">Rev: <span id="stRev">₹0</span></div>
+    <div class="bg-orange-50 p-3 rounded-xl">Orders: <span id="stOrd">0</span></div>
+    <div class="bg-blue-50 p-3 rounded-xl">Users: <span id="stUsr">0</span></div>
+   </div>
+   <div id="admUsers" class="space-y-1"></div>
+  </div>
+ </div>
+</div>
+
+<!-- 3. USER SUPER-APP -->
+<div id="userApp" class="hidden min-h-screen pb-20">
+ <header class="bg-white sticky top-0 z-30 shadow-sm p-3 space-y-2">
+  <div class="max-w-6xl mx-auto flex justify-between items-center">
+   <div class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-r text-white rounded-lg flex items-center justify-center font-black">R</div>
+    <div>
+     <div class="font-extrabold text-sm flex items-center gap-1">Rolls <span id="oneTag" class="hidden bg-amber-500 text-white text-[9px] px-1.5 rounded-full">ONE</span></div>
+     <div class="text-[10px] text-slate-500"><i class="fa-solid fa-location-dot text-r"></i> Salem, Tamil Nadu</div>
+    </div>
+   </div>
+   <div class="flex items-center gap-2">
+    <button id="backAdm" onclick="userApp.classList.add('hidden');adminPanel.classList.remove('hidden')" class="hidden bg-[#1B1E24] text-white text-[10px] px-2.5 py-1.5 rounded-lg">Admin</button>
+    <button onclick="openCart()" class="bg-r text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"><i class="fa-solid fa-bag-shopping"></i><span id="cBadge">0</span></button>
+    <button onclick="logout()" class="bg-slate-100 p-1.5 rounded-lg text-xs"><i class="fa-solid fa-right-from-bracket"></i></button>
+   </div>
+  </div>
+  <div class="max-w-6xl mx-auto relative">
+   <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+   <input id="search" oninput="renderItems()" placeholder="Search biryani, dosa, groceries, poultry..." class="w-full pl-8 pr-8 py-2 bg-slate-100 rounded-xl text-xs outline-none focus:ring-2 focus:ring-orange-300"/>
+   <button onclick="toast('Voice search listening...')" class="absolute right-2.5 top-2 text-r text-xs"><i class="fa-solid fa-microphone"></i></button>
+  </div>
+ </header>
+
+ <main class="max-w-6xl mx-auto p-3 space-y-3">
+  <div id="catBar" class="flex gap-2 overflow-x-auto no-sb text-xs font-bold"></div>
+  <div class="flex flex-wrap justify-between items-center gap-2 bg-white p-2.5 rounded-xl text-[11px] font-bold">
+   <div class="flex gap-1.5">
+    <button id="bVeg" onclick="setDiet('veg')" class="px-2.5 py-1 rounded-full border border-green-600 text-green-700">Veg</button>
+    <button id="bNon" onclick="setDiet('nonveg')" class="px-2.5 py-1 rounded-full border border-red-600 text-red-700">Non-Veg</button>
+    <button id="bFav" onclick="favOnly=!favOnly;renderItems()" class="px-2.5 py-1 rounded-full border border-pink-500 text-pink-600">♥ Fav</button>
+   </div>
+   <div class="bg-orange-50 text-orange-800 px-2.5 py-1 rounded-full">Wallet: <b id="wal">₹500</b></div>
+  </div>
+  <div class="grid sm:grid-cols-3 gap-2 text-xs">
+   <div class="bg-[#1B1E24] text-white p-3 rounded-xl flex justify-between items-center">
+    <div><b class="text-amber-400">Rolls One</b><div class="text-[10px]">Free Delivery+30% Off</div></div>
+    <button onclick="isOne=!isOne;oneTag.classList.toggle('hidden');toast('Rolls One Updated')" class="bg-amber-400 text-slate-900 font-bold px-2.5 py-1 rounded-lg text-[10px]">Toggle</button>
+   </div>
+   <div class="bg-blue-900 text-white p-3 rounded-xl"><b>HDFC Card</b><div class="text-[10px]">10% Cashback on all orders</div></div>
+   <div class="bg-orange-50 border border-orange-200 p-3 rounded-xl"><b>Coupons</b><div class="text-[10px]">ROLLS50 • FIRST100</div></div>
+  </div>
+  <div id="itemsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+ </main>
+
+ <button id="trackBtn" onclick="openTrack()" class="hidden fixed bottom-16 right-4 z-30 bg-[#1B1E24] text-white px-3.5 py-2.5 rounded-full text-xs font-bold shadow-xl border border-orange-500"><i class="fa-solid fa-motorcycle text-r mr-1"></i>Track Live</button>
+ <nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around py-2 text-[10px] font-bold sm:hidden z-30">
+  <button onclick="selCat('All')" class="text-r"><i class="fa-solid fa-house block text-sm"></i>Home</button>
+  <button onclick="selCat('Instamart')"><i class="fa-solid fa-basket-shopping block text-sm"></i>Mart</button>
+  <button onclick="selCat('Genie')"><i class="fa-solid fa-box block text-sm"></i>Genie</button>
+  <button onclick="openCart()"><i class="fa-solid fa-bag-shopping block text-sm"></i>Cart</button>
+ </nav>
+</div>
+
+<!-- CART MODAL -->
+<div id="cartMod" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
+ <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+  <div class="flex justify-between font-bold"><span>Your Cart</span><button onclick="cartMod.classList.add('hidden')">✕</button></div>
+  <div id="cartList" class="space-y-2 text-xs"></div>
+  <div class="flex gap-2"><input id="cpn" placeholder="Coupon (ROLLS50)" class="border p-2 rounded-lg text-xs flex-1"/><button onclick="applyCpn()" class="bg-slate-800 text-white text-xs px-3 rounded-lg">Apply</button></div>
+  <div class="text-xs space-y-1 border-t pt-2">
+   <div class="flex justify-between"><span>Total</span><b id="cTotal">₹0</b></div>
+   <input id="utr" placeholder="UPI/QR UTR Proof (Optional)" class="w-full border p-2 rounded-lg text-xs"/>
+   <select id="payMode" class="w-full border p-2 rounded-lg text-xs"><option>Rolls QR / UPI</option><option>COD (Cash)</option><option>Rolls Money Wallet</option></select>
+  </div>
+  <button onclick="placeOrder()" class="w-full bg-r text-white font-bold py-2.5 rounded-xl text-sm">Place Order</button>
+ </div>
+</div>
+
+<!-- TRACKING MODAL -->
+<div id="trkMod" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
+ <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-3">
+  <div class="flex justify-between font-bold"><span>Live Order Tracker</span><button onclick="trkMod.classList.add('hidden')">✕</button></div>
+  <div id="liveMap"></div>
+  <div class="text-xs flex justify-between font-semibold text-slate-600"><span><i class="fa-solid fa-motorcycle text-r"></i> Arriving in 18 mins</span><span class="text-green-600">On the way</span></div>
+ </div>
+</div>
+
+<script>
+const cats=["All","Food","Bolt","Instamart","Dineout","Minutes","Food in Train","Government Poultry","Genie"];
+let items=[
+ {id:1,n:"Chicken Biryani",r:"Salem RR",c:"Food",p:220,t:"nonveg",s:1},
+ {id:2,n:"Masala Dosa",r:"Saravana",c:"Bolt",p:85,t:"veg",s:1},
+ {id:3,n:"Fresh Rice 5kg",r:"Rolls Mart",c:"Instamart",p:340,t:"veg",s:1},
+ {id:4,n:"Farm Eggs (12)",r:"Govt Poultry",c:"Government Poultry",p:78,t:"nonveg",s:1},
+ {id:5,n:"Paneer Butter",r:"Arya Bhavan",c:"Dineout",p:190,t:"veg",s:1},
+ {id:6,n:"Train Veg Meal",r:"IRCTC Rolls",c:"Food in Train",p:150,t:"veg",s:1}
+];
+let qrs=[{n:"Salem RR",u:"salemrr@okaxis"}],orders=[],users=[],cart={},favs=new Set();
+let curCat="All",diet="",favOnly=false,isOne=false,disc=0,curUser="",map;
+
+const toast=m=>{let t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2500)};
+function sendOtp(){
+ let e=loginEmail.value.trim().toLowerCase();if(!e)return toast("Enter email");
+ curUser=e;
+ if(e==="admin@rolls.com"){authScreen.classList.add('hidden');adminPanel.classList.remove('hidden');renderAdmin();return toast("Welcome Admin");}
+ otpTarget.textContent=e;stepEmail.classList.add('hidden');stepOtp.classList.remove('hidden');toast("Demo OTP: 123456");
+}
+function verifyOtp(){
+ if(otpVal.value!=="123456")return toast("Use OTP 123456");
+ if(!users.includes(curUser))users.push(curUser);
+ authScreen.classList.add('hidden');userApp.classList.remove('hidden');renderCats();renderItems();toast("Logged in!");
+}
+function logout(){location.reload();}
+function aTab(t){
+ ['items','qr','orders','users'].forEach(x=>document.getElementById('at-'+x).classList.toggle('hidden',x!==t));
+ renderAdmin();
+}
+function addItem(e){
+ e.preventDefault();items.unshift({id:Date.now(),n:niName.value,r:niRest.value,c:niCat.value,p:+niPrice.value,t:niType.value,s:1});
+ e.target.reset();renderAdmin();toast("Item added!");
+}
+function addQr(e){
+ e.preventDefault();qrs.push({n:qrName.value,u:qrUpi.value});e.target.reset();renderAdmin();toast("QR Saved!");
+}
+function renderAdmin(){
+ admItems.innerHTML=items.map(i=>`<div class="border p-2 rounded-lg flex justify-between"><div><b>${i.n}</b><br>₹${i.p} (${i.c})</div><button onclick="i=${i.id};items.find(x=>x.id==i).s^=1;renderAdmin()" class="text-[10px] px-2 rounded ${i.s?'bg-green-100 text-green-700':'bg-red-100 text-red-700'}">${i.s?'In Stock':'Sold Out'}</button></div>`).join('');
+ admQrs.innerHTML=qrs.map(q=>`<div class="border p-2 rounded-lg"><b>${q.n}</b><br>${q.u}</div>`).join('');
+ admOrders.innerHTML=orders.length?orders.map(o=>`<div class="border p-2 rounded-lg"><b>${o.id}</b> • ₹${o.amt} • ${o.mode} ${o.utr?'• UTR: '+o.utr:''}</div>`).join(''):'No orders yet';
+ stRev.textContent='₹'+orders.reduce((a,b)=>a+b.amt,0);stOrd.textContent=orders.length;stUsr.textContent=users.length;
+ admUsers.innerHTML=users.map(u=>`<div class="bg-slate-50 p-2 rounded">${u}</div>`).join('');
+}
+function renderCats(){
+ catBar.innerHTML=cats.map(c=>`<button onclick="selCat('${c}')" class="px-3 py-1.5 rounded-full whitespace-nowrap ${curCat===c?'bg-r text-white':'bg-white border'}">${c}</button>`).join('');
+}
+function selCat(c){curCat=c;renderCats();renderItems();}
+function setDiet(d){diet=diet===d?'':d;renderItems();}
+function renderItems(){
+ let q=search.value.toLowerCase();
+ let list=items.filter(i=>(curCat==='All'||i.c===curCat)&&(!diet||i.t===diet)&&(!favOnly||favs.has(i.id))&&(i.n+i.r).toLowerCase().includes(q));
+ itemsGrid.innerHTML=list.map(i=>`<div class="bg-white p-3 rounded-2xl shadow-sm border space-y-2">
+  <div class="flex justify-between text-xs"><span class="px-1.5 py-0.5 rounded font-bold ${i.t==='veg'?'bg-green-100 text-green-700':'bg-red-100 text-red-700'}">${i.t.toUpperCase()}</span><button onclick="favs.has(${i.id})?favs.delete(${i.id}):favs.add(${i.id});renderItems()">${favs.has(i.id)?'❤️':'🤍'}</button></div>
+  <div class="font-bold text-sm">${i.n}</div><div class="text-[11px] text-slate-500">${i.r} • ${i.c}</div>
+  <div class="flex justify-between items-center"><b>₹${i.p}</b>${i.s?`<button onclick="addC(${i.id})" class="bg-r text-white text-xs px-3 py-1 rounded-lg font-bold">+ Add</button>`:`<span class="text-[10px] text-red-500 font-bold">Sold Out</span>`}</div>
+ </div>`).join('')||'<p class="text-xs text-slate-400">No items found</p>';
+}
+function addC(id){cart[id]=(cart[id]||0)+1;updBadge();toast("Added to cart");}
+function updBadge(){cBadge.textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
+function openCart(){
+ let rows=Object.entries(cart).filter(x=>x[1]>0);
+ cartList.innerHTML=rows.map(([id,q])=>{let i=items.find(x=>x.id==id);return `<div class="flex justify-between"><span>${i.n} x${q}</span><b>₹${i.p*q}</b></div>`}).join('')||'Cart is empty';
+ let sum=rows.reduce((a,[id,q])=>a+items.find(x=>x.id==id).p*q,0);
+ cTotal.textContent='₹'+Math.max(0,sum-disc);cartMod.classList.remove('hidden');
+}
+function applyCpn(){if(cpn.value.toUpperCase()==='ROLLS50'){disc=50;toast("₹50 Off applied");}else if(cpn.value.toUpperCase()==='FIRST100'){disc=100;toast("₹100 Off applied");}openCart();}
+function placeOrder(){
+ let amt=+cTotal.textContent.replace('₹','');if(!amt)return toast("Cart empty");
+ orders.unshift({id:'RL'+Date.now().toString().slice(-4),amt,mode:payMode.value,utr:utr.value});
+ cart={};disc=0;updBadge();cartMod.classList.add('hidden');trackBtn.classList.remove('hidden');toast("Order placed!");
+}
+function openTrack(){
+ trkMod.classList.remove('hidden');
+ setTimeout(()=>{
+  if(!map){map=L.map('liveMap').setView([11.6643,78.146],13);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);L.marker([11.6643,78.146]).addTo(map).bindPopup("You").openPopup();L.marker([11.655,78.155]).addTo(map).bindPopup("Rider");}
+  else map.invalidateSize();
+ },200);
+}
+</script>
+</body>
+</html>
